@@ -9,6 +9,8 @@ dispositivo (localStorage para sesiones, IndexedDB para videos y análisis); nad
 teléfono. `datos/` y `pruebas/fixtures/` están en `.gitignore`: los videos nunca van a git.
 
 ## Uso
+Publicada (HTTPS, para el teléfono): https://hayobk.github.io/vertigoscope-piloto/ — cada push a `master` la actualiza.
+
 ```
 npm run serve        # http://localhost:8080
 npm test             # pruebas de M1, señal y análisis ocular (node --test, sin dependencias)
