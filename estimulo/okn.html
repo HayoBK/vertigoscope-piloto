@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VertigoScope · estímulo optocinético</title>
+<style>
+  :root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #e8eeee; background: #101010; }
+  body { margin: 0; }
+  #panel { max-width: 640px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { font-size: 1.3rem; }
+  label { display: block; margin: 12px 0; }
+  input[type=number] { width: 7em; font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid #444; background: #1c1c1c; color: inherit; }
+  .fila { display: flex; gap: 16px; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 10px; border: 0; background: #0f766e; color: #fff; cursor: pointer; }
+  small, .nota { color: #9aa7a6; }
+  #lienzo { position: fixed; inset: 0; width: 100vw; height: 100vh; display: none; background: #101010; }
+  body.corriendo #lienzo { display: block; }
+  body.corriendo #panel { display: none; }
+  #fin { display: none; }
+  .leyenda { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; font-size: .8rem; color: #888; padding: 6px; }
+  body.corriendo .leyenda { display: none; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <h1>Estímulo optocinético · VertigoScope</h1>
+  <p class="nota">Para el modo operador: esta pantalla muestra el estímulo y otra persona graba los ojos con el teléfono.
+  Inicie primero la grabación en el teléfono y después el estímulo. Cada bloque empieza con un destello blanco que sincroniza el video.</p>
+  <form id="f">
+    <div class="fila">
+      <label>Ancho visible de la pantalla (cm)<br><input name="ancho" type="number" step="0.1" min="5" max="300" required></label>
+      <label>Distancia de los ojos a la pantalla (cm)<br><input name="dist" type="number" step="1" min="20" max="300" value="57" required></label>
+    </div>
+    <small>Mida el ancho de la zona iluminada de la pantalla con una regla (con la ventana en pantalla completa).</small>
+    <label><input type="checkbox" name="calib" checked> Calibración de 5 puntos al inicio (centro, ±10° horizontal, ±7° vertical)</label>
+    <fieldset style="border:0;padding:0"><legend>Velocidades (°/s)</legend>
+      <div class="fila">
+        <label><input type="checkbox" name="v" value="5" checked> 5</label>
+        <label><input type="checkbox" name="v" value="10" checked> 10</label>
+        <label><input type="checkbox" name="v" value="20" checked> 20</label>
+        <label><input type="checkbox" name="v" value="30" checked> 30</label>
+      </div>
+    </fieldset>
+    <p class="nota" id="dur"></p>
+    <button type="submit">Pantalla completa y comenzar</button>
+  </form>
+  <div id="fin">
+    <h1>Terminado</h1>
+    <p id="resumen" class="nota"></p>
+    <button id="bajar">Descargar JSON de tiempos</button>
+    <p class="nota">Adjunte este JSON en la ficha de la captura (modo operador) o al importar el video.</p>
+  </div>
+</div>
+<canvas id="lienzo"></canvas>
+<div class="leyenda">Demostrador de investigación. No es un dispositivo médico.</div>
+<script>
+'use strict';
+// Etapa A de ESPEC_PoC. Autocontenido (sin dependencias ni módulos) para abrirlo desde cualquier lado.
+// Convención: x > 0 derecha, y > 0 arriba; t en s desde el primer cuadro del estímulo.
+const DESTELLO = 0.2, FIJ_INICIAL = 10, MOV = 15, FIJ = 5, CAL_PUNTO = 2.5, FREC = 0.15;
+const DIRS = [['der', 'derecha', 1, 0], ['izq', 'izquierda', -1, 0], ['arr', 'arriba', 0, 1], ['aba', 'abajo', 0, -1]];
+const $ = (s) => document.querySelector(s);
+const f = $('#f');
+f.ancho.value = localStorage.getItem('okn.ancho') || '';
+f.dist.value = localStorage.getItem('okn.dist') || 57;
+
+function plan(op) {
+  const b = [];
+  const add = (x) => b.push({ id: 'b' + String(b.length + 1).padStart(2, '0'), ...x });
+  if (op.calib) {
+    const puntos = [[0, 0], [10, 0], [-10, 0], [0, 7], [0, -7]];
+    add({ tipo: 'calibracion', etiqueta: 'Calibración: mire cada punto', dur: DESTELLO + puntos.length * CAL_PUNTO, params: { puntos, puntoS: CAL_PUNTO }, pausaDespues: 3 });
+  }
+  add({ tipo: 'fijacion', etiqueta: 'Mire el punto central', dur: DESTELLO + FIJ_INICIAL, params: { x: 0, y: 0 }, pausaDespues: 3 });
+  for (const [dir, nombre] of DIRS) for (const vel of op.vels) {
+    add({ tipo: 'okn', etiqueta: `Franjas hacia la ${nombre} ${vel} °/s`, dur: DESTELLO + MOV, params: { dir, vel, frecEspacial: FREC }, pausaDespues: FIJ });
+  }
+  return b;
+}
+function opciones() {
+  return { calib: f.calib.checked, vels: [...f.querySelectorAll('input[name=v]:checked')].map((i) => Number(i.value)) };
+}
+function actDur() {
+  const b = plan(opciones());
+  const s = 3 + b.reduce((a, x) => a + x.dur + x.pausaDespues, 0);
+  $('#dur').textContent = `${b.length} bloques · ${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+}
+f.addEventListener('change', actDur); actDur();
+
+let resultado = null;
+f.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const op = opciones();
+  if (!op.vels.length) return;
+  localStorage.setItem('okn.ancho', f.ancho.value); localStorage.setItem('okn.dist', f.dist.value);
+  document.body.classList.add('corriendo');
+  try { await document.documentElement.requestFullscreen(); } catch (e) { /* sin pantalla completa */ }
+  await new Promise((r) => setTimeout(r, 500));
+  correr(plan(op), Number(f.ancho.value), Number(f.dist.value));
+});
+
+function correr(bloques, anchoCm, distCm) {
+  const lz = $('#lienzo');
+  const W = lz.clientWidth, H = lz.clientHeight, dpr = window.devicePixelRatio || 1;
+  lz.width = Math.round(W * dpr); lz.height = Math.round(H * dpr);
+  const ctx = lz.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const pxPorCm = W / anchoCm;
+  const g2px = (g) => distCm * Math.tan(g * Math.PI / 180) * pxPorCm;
+  const pxGrado = g2px(1);
+  const periodo = pxGrado / FREC;
+  const pos = (x, y) => [W / 2 + g2px(x), H / 2 - g2px(y)];
+  const intervalos = [];
+  let tIni = null, tPrev = null, k = -1, enPausa = true, finPausa = 3;
+  const med = bloques.map((b) => ({ ...b, t0: null, t1: null, fase: [] }));
+
+  const fondo = (c) => { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); };
+  const punto = (x, y, c = '#fff') => {
+    const [px, py] = pos(x, y); const r = Math.max(7, g2px(0.35));
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(px, py, Math.max(2, r / 4), 0, 7); ctx.fill();
+  };
+  const pausa = (sig, resta) => {
+    fondo('#101010');
+    if (sig && resta > 1) {
+      ctx.fillStyle = '#8a8a8a'; ctx.font = `${Math.max(16, H / 26)}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      ctx.fillText(sig.etiqueta, W / 2, H / 2 - H * 0.12);
+    }
+    punto(0, 0, '#cfcfcf');
+  };
+
+  function cuadro(ts) {
+    if (tIni === null) tIni = ts;
+    const t = (ts - tIni) / 1000;
+    if (tPrev !== null) intervalos.push(t - tPrev);
+    tPrev = t;
+    if (enPausa) {
+      if (t < finPausa) { pausa(med[k + 1], finPausa - t); return requestAnimationFrame(cuadro); }
+      k++;
+      if (k >= med.length) return terminar();
+      enPausa = false; med[k].t0 = t;
+    }
+    const b = med[k]; const tb = t - b.t0;
+    if (tb >= b.dur) {
+      b.t1 = t; enPausa = true; finPausa = t + b.pausaDespues;
+      pausa(med[k + 1], b.pausaDespues);
+      return requestAnimationFrame(cuadro);
+    }
+    if (tb < DESTELLO) fondo('#fff');
+    else if (b.tipo === 'okn') {
+      const [, , ux, uy] = DIRS.find((d) => d[0] === b.params.dir);
+      const des = b.params.vel * (tb - DESTELLO);
+      b.fase.push([t, ux * des, uy * des]);
+      fondo('#000'); ctx.fillStyle = '#fff';
+      if (ux) { const off = ((ux * des * pxGrado) % periodo + periodo) % periodo; for (let x = off - periodo; x < W; x += periodo) ctx.fillRect(x, 0, periodo / 2, H); }
+      else { const off = ((-uy * des * pxGrado) % periodo + periodo) % periodo; for (let y = off - periodo; y < H; y += periodo) ctx.fillRect(0, y, W, periodo / 2); }
+    } else if (b.tipo === 'calibracion') {
+      const i = Math.min(b.params.puntos.length - 1, Math.floor((tb - DESTELLO) / b.params.puntoS));
+      fondo('#101010'); punto(...b.params.puntos[i]);
+    } else { fondo('#101010'); punto(b.params.x, b.params.y); }
+    requestAnimationFrame(cuadro);
+  }
+
+  function terminar() {
+    for (const b of med) {
+      if (b.tipo === 'okn' && b.fase.length > 10) {
+        const ej = b.params.dir === 'der' || b.params.dir === 'izq' ? 1 : 2;
+        const xs = b.fase.map((q) => q[0]), ys = b.fase.map((q) => q[ej]);
+        const n = xs.length, mx = xs.reduce((a, q) => a + q, 0) / n, my = ys.reduce((a, q) => a + q, 0) / n;
+        let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; }
+        b.params.velLograda = Math.abs(sxy / sxx);
+      }
+      delete b.fase; delete b.pausaDespues;
+    }
+    const iv = intervalos.slice().sort((a, b) => a - b);
+    resultado = {
+      origen: 'okn.html', version: '0.2.0', creado: new Date().toISOString(),
+      reloj: 's desde el primer cuadro del estímulo; t0 = primer cuadro con destello',
+      pantalla: { anchoCm, distCm, anchoPx: W, altoPx: H, pxPorCm, maxH: Math.atan((W / 2) / pxPorCm / distCm) * 180 / Math.PI },
+      estimulo: { hz: 1 / iv[iv.length >> 1], saltos: intervalos.filter((d) => d > 0.05).length, maxIntervaloMs: iv[iv.length - 1] * 1000, userAgent: navigator.userAgent },
+      bloques: med,
+    };
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    document.body.classList.remove('corriendo');
+    f.style.display = 'none'; $('#fin').style.display = 'block';
+    $('#resumen').textContent = `${med.length} bloques · ${Math.round(resultado.estimulo.hz)} Hz · ${resultado.estimulo.saltos} saltos de cuadro > 50 ms`;
+  }
+  requestAnimationFrame(cuadro);
+}
+
+$('#bajar').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(resultado, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = `okn_${new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+});
+</script>
+</body>
+</html>

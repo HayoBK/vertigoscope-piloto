@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Generador de video sintético (prueba de M3)</title>
+<style>body{font-family:system-ui;background:#222;color:#ddd;margin:16px} canvas{max-width:100%;border:1px solid #444}</style>
+</head>
+<body>
+<p>Genera un video de una cara con movimiento ocular conocido (iris desplazados según una trayectoria simulada),
+movimiento de cabeza y destellos de sincronía, y lo guarda como captura importada. Solo para pruebas locales.
+La foto base (<code>pruebas/fixtures/portrait.jpg</code>) no está en git: la baja <code>scripts/e2e_m3.mjs</code>.</p>
+<canvas id="salida" width="1280" height="720"></canvas>
+<script type="module">
+import { obtenerDetector, marcaTiempo } from '../src/m3/detector.js';
+import { aPixeles, PUNTOS, rasgosOjo, referencia, posicionEnCabeza, centroideIris, mascaraPoligono, CONTORNO_OJO } from '../src/m3/geometria.js';
+import { geometria, construirSecuencia } from '../src/m2/protocolo.js';
+import { simularOjo, cronograma } from '../tests/sinteticos.js';
+import * as db from '../src/db.js';
+
+const CONTORNO = {
+  A: [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246],
+  B: [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398],
+};
+
+async function cargarImagen(src) {
+  const im = new Image(); im.src = src; await im.decode(); return im;
+}
+
+window.generar = async function generar({ gOkn = 0.6, gSeg = 0.9, cabeza = true, fps = 30, opciones, alto = 720, bitrate = 12_000_000 } = {}) {
+  const H = alto; const W = Math.round(alto * 16 / 9);
+  const base = document.createElement('canvas'); base.width = W; base.height = H;
+  const bc = base.getContext('2d', { willReadFrequently: true });
+  bc.fillStyle = '#3a3a3a'; bc.fillRect(0, 0, W, H);
+  const im = await cargarImagen('fixtures/portrait.jpg');
+  // 720p: cara entera con iris ~29 px (teléfono a ~55 cm); 1080p: cara más cerca, iris ~50 px (~30 cm)
+  const [sx, sy, sw, sh] = alto >= 1000 ? [235, 45, 330, 330] : [230, 40, 340, 380];
+  const esc = (alto >= 1000 ? 0.963 * H : 700) / sh;
+  bc.drawImage(im, sx, sy, sw, sh, (W - sw * esc) / 2, 10 * H / 720, sw * esc, sh * esc);
+
+  const det = await obtenerDetector();
+  const res = det.detectForVideo(base, marcaTiempo(performance.now()));
+  if (!res.faceLandmarks?.length) throw new Error('MediaPipe no detectó la cara base');
+  const px = aPixeles(res.faceLandmarks[0], W, H);
+  const ojos = [['A', PUNTOS.ojoA], ['B', PUNTOS.ojoB]].map(([k, d]) => {
+    const r = rasgosOjo(px, d);
+    const c = r.iris;
+    const muestra = (x, y) => { const p = bc.getImageData(Math.round(x), Math.round(y), 1, 1).data; return [p[0], p[1], p[2]]; };
+    const izq = muestra(c[0] - r.irisPx * 0.75, c[1]); const der = muestra(c[0] + r.irisPx * 0.75, c[1]);
+    const esclera = `rgb(${(izq[0] + der[0]) >> 1},${(izq[1] + der[1]) >> 1},${(izq[2] + der[2]) >> 1})`;
+    return { c, rad: r.irisPx / 2, irisPx: r.irisPx, contorno: CONTORNO[k].map((i) => px[i]), esclera };
+  });
+  const irisPx = (ojos[0].irisPx + ojos[1].irisPx) / 2;
+
+  const geo = geometria({ pxPorCm: 48, distCm: 50, anchoPx: 1440, altoPx: 900 });
+  const op = opciones ?? { calibracion: true, seguimiento: { vels: [10], ejes: ['h'] }, okn: { vels: [10, 20], dirs: ['der', 'arr'] }, fijacion: true, excentrica: false };
+  const bloques = cronograma(construirSecuencia(geo, op), { pausaInicial: 2, pausa: 1.5 });
+  const ojo = simularOjo(bloques, { desfase: 0, gOkn, gSeg, extra: 1 });
+
+  const out = document.getElementById('salida'); out.width = W; out.height = H;
+  const ctx = out.getContext('2d');
+  const centro = [W / 2, H / 2];
+
+  function dibujar(t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#3a3a3a'; ctx.fillRect(0, 0, W, H);
+    if (cabeza) {
+      const ang = (1.5 * Math.PI / 180) * Math.sin(2 * Math.PI * t / 9);
+      ctx.translate(centro[0] + 12 * Math.sin(2 * Math.PI * t / 7), centro[1] + 6 * Math.sin(2 * Math.PI * t / 11));
+      ctx.rotate(ang);
+      ctx.translate(-centro[0], -centro[1]);
+    }
+    ctx.drawImage(base, 0, 0);
+    const xg = ojo.en(ojo.X, t); const yg = ojo.en(ojo.Y, t);
+    // cámara sin espejar: la derecha de la persona queda a la izquierda de la imagen; arriba = y de imagen menor
+    const k = 12 * irisPx / 11.7;
+    const dx = -Math.sin(xg * Math.PI / 180) * k; const dy = -Math.sin(yg * Math.PI / 180) * k;
+    for (const o of ojos) {
+      ctx.save();
+      ctx.beginPath(); o.contorno.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
+      ctx.fillStyle = o.esclera;
+      ctx.beginPath(); ctx.arc(o.c[0], o.c[1], o.rad + 2.5, 0, 2 * Math.PI); ctx.fill();
+      ctx.beginPath(); ctx.arc(o.c[0] + dx, o.c[1] + dy, o.rad + 0.5, 0, 2 * Math.PI); ctx.clip();
+      ctx.drawImage(base, dx, dy);
+      ctx.restore();
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (bloques.some((b) => t >= b.t0 && t < b.t0 + 0.2)) { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  dibujar(0);
+  const stream = out.captureStream(fps);
+  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate });
+  const trozos = [];
+  rec.ondataavailable = (e) => e.data.size && trozos.push(e.data);
+  await new Promise((r) => { rec.onstart = r; rec.start(1000); });
+  const tFin = bloques[bloques.length - 1].t1 + 1;
+  let tIni = null;
+  await new Promise((resolve) => {
+    const cuadro = (ts) => {
+      if (tIni === null) tIni = ts;
+      const t = (ts - tIni) / 1000;
+      dibujar(t);
+      if (t >= tFin) return resolve();
+      requestAnimationFrame(cuadro);
+    };
+    requestAnimationFrame(cuadro);
+  });
+  const blob = await new Promise((r) => { rec.onstop = () => r(new Blob(trozos, { type: mime })); rec.stop(); });
+  stream.getTracks().forEach((tr) => tr.stop());
+
+  const id = `SINTETICO_${new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)}`;
+  const meta = {
+    version: '0.2.0', modo: 'importado', participante: 'SINTETICO', creado: new Date().toISOString(),
+    protocolo: { origen: 'sintetico', espejado: false, bloques },
+    camara: { mime }, dispositivo: { equipo: 'generador sintético' }, duracion: tFin,
+    verdad: { gOkn, gSeg, irisPx, cabeza },
+  };
+  await db.guardar('capturas', { id, sesionId: null, participante: 'SINTETICO', creado: meta.creado, modo: 'importado', mime, nombreArchivo: `${id}.webm`, video: blob, meta });
+  return { id, bytes: blob.size, mime, duracion: tFin, irisPx, bloques: bloques.length };
+};
+
+// Diagnóstico sin video: cuadros fijos con la mirada en ángulos conocidos.
+window.estatico = async function estatico(angulos = [[0, 0], [5, 0], [10, 0], [-5, 0], [-10, 0], [0, 5], [0, -5]]) {
+  const W = 1280; const H = 720;
+  const base = document.createElement('canvas'); base.width = W; base.height = H;
+  const bc = base.getContext('2d', { willReadFrequently: true });
+  bc.fillStyle = '#3a3a3a'; bc.fillRect(0, 0, W, H);
+  const im = await cargarImagen('fixtures/portrait.jpg');
+  const [sx, sy, sw, sh] = [230, 40, 340, 380]; const esc = 700 / sh;
+  bc.drawImage(im, sx, sy, sw, sh, (W - sw * esc) / 2, 10, sw * esc, sh * esc);
+  const det = await obtenerDetector();
+  const px0 = aPixeles(det.detectForVideo(base, marcaTiempo(performance.now())).faceLandmarks[0], W, H);
+  const ojos = [PUNTOS.ojoA, PUNTOS.ojoB].map((d, k) => {
+    const r = rasgosOjo(px0, d);
+    const m = (x, y) => bc.getImageData(Math.round(x), Math.round(y), 1, 1).data;
+    const a = m(r.iris[0] - r.irisPx * 0.75, r.iris[1]); const b = m(r.iris[0] + r.irisPx * 0.75, r.iris[1]);
+    return { c: r.iris, rad: r.irisPx / 2, irisPx: r.irisPx, contorno: CONTORNO[k ? 'B' : 'A'].map((i) => px0[i]), esclera: `rgb(${(a[0] + b[0]) >> 1},${(a[1] + b[1]) >> 1},${(a[2] + b[2]) >> 1})` };
+  });
+  const irisPx = (ojos[0].irisPx + ojos[1].irisPx) / 2;
+  const kpx = 12 * irisPx / 11.7;
+  const out = document.getElementById('salida'); const ctx = out.getContext('2d', { willReadFrequently: true });
+  const dibujar = (xg, yg) => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(base, 0, 0);
+    const dx = -Math.sin(xg * Math.PI / 180) * kpx; const dy = -Math.sin(yg * Math.PI / 180) * kpx;
+    for (const o of ojos) {
+      ctx.save(); ctx.beginPath(); o.contorno.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
+      ctx.fillStyle = o.esclera; ctx.beginPath(); ctx.arc(o.c[0], o.c[1], o.rad + 2.5, 0, 2 * Math.PI); ctx.fill();
+      ctx.beginPath(); ctx.arc(o.c[0] + dx, o.c[1] + dy, o.rad + 0.5, 0, 2 * Math.PI); ctx.clip();
+      ctx.drawImage(base, dx, dy); ctx.restore();
+    }
+    return [dx, dy];
+  };
+  const refinar = (o, contorno) => {
+    const r = o.irisPx / 2; const lado = Math.ceil(3 * r);
+    const x0 = Math.round(o.iris[0] - lado / 2); const y0 = Math.round(o.iris[1] - lado / 2);
+    const d = ctx.getImageData(x0, y0, lado, lado).data; const g = new Float32Array(lado * lado);
+    for (let i = 0; i < g.length; i++) g[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2];
+    const mascara = mascaraPoligono(lado, lado, contorno.map(([x, y]) => [x - x0, y - y0]));
+    const c = centroideIris(g, lado, lado, o.iris[0] - x0, o.iris[1] - y0, r * 1.3, { mascara });
+    return c.ok ? [x0 + c.cx, y0 + c.cy] : null;
+  };
+  let ref = null; const filas = [];
+  for (const [xg, yg] of angulos) {
+    const [dx, dy] = dibujar(xg, yg);
+    const res = det.detectForVideo(out, marcaTiempo(performance.now()));
+    const px = aPixeles(res.faceLandmarks[0], W, H);
+    if (!ref) ref = referencia(px);
+    const mp = posicionEnCabeza(px, ref, null);
+    const rasg = [PUNTOS.ojoA, PUNTOS.ojoB].map((d) => rasgosOjo(px, d));
+    const ref2 = posicionEnCabeza(px, ref, rasg.map((o, k) => refinar(o, CONTORNO_OJO[k].map((i) => px[i]))));
+    filas.push({ xg, yg, dibujadoPx: [dx, dy], irisMP: rasg.map((r) => r.iris.map((v) => +v.toFixed(2))),
+      mpA: [mp.ojos[0].dPx, mp.ojos[0].dVPx], refA: [ref2.ojos[0].dPx, ref2.ojos[0].dVPx], refB: [ref2.ojos[1].dPx, ref2.ojos[1].dVPx],
+      cantoA: [px[33], px[133]].map((p) => p.map((v) => +v.toFixed(1))) });
+  }
+  return { irisPx, kpx, filas };
+};
+window.listo = true;
+</script>
+</body>
+</html>

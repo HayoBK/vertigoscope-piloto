@@ -5,18 +5,38 @@ Solo para voluntarios adultos sanos. Código desechable; la app definitiva será
 Especificación: `Hilos/H5_PoC/ESPEC_PILOTO_APP.md` (carpeta del proyecto en OneDrive).
 
 App web de una página, instalable (PWA), sin servidor ni dependencias. Todo se guarda en el
-dispositivo (localStorage); nada sale del teléfono. `datos/` está en `.gitignore`.
+dispositivo (localStorage para sesiones, IndexedDB para videos y análisis); nada sale del
+teléfono. `datos/` y `pruebas/fixtures/` están en `.gitignore`: los videos nunca van a git.
 
 ## Uso
 ```
 npm run serve        # http://localhost:8080
-npm test             # pruebas de M1 (node --test, sin dependencias)
-node scripts/capturas.mjs http://localhost:8080 ./capturas   # prueba de punta a punta + capturas (Chrome)
+npm test             # pruebas de M1, señal y análisis ocular (node --test, sin dependencias)
+node scripts/capturas.mjs http://localhost:8080 ./capturas   # punta a punta de M1 + capturas (Chrome)
+node scripts/e2e_m2.mjs   http://localhost:8080 ./capturas   # flujo de M2 con la cámara simulada de Chrome
+node scripts/e2e_m3.mjs   http://localhost:8080 [./capturas] # M3 con MediaPipe real sobre un video sintético
 ```
+La cámara solo funciona en `localhost` o por HTTPS (exigencia del navegador).
+`estimulo/okn.html` es el estímulo optocinético para el modo operador; es autocontenido.
 
 ## Estado
 - Etapa 1 (hecha): carcasa + M1 cuestionario.
-- Etapa 2 (pendiente): M2 captura guiada + M3 análisis ocular.
+- Etapa 2 (hecha): M2 captura (autograbación guiada con estímulo, modo operador, importar video)
+  + M3 análisis ocular en el dispositivo (MediaPipe Face Landmarker, local).
+
+## M2/M3 — cómo funciona
+- **Sincronía:** cada bloque del estímulo empieza con un destello blanco de 200 ms; M3 detecta los
+  destellos en el brillo del video y los alinea con los t0 del protocolo (respaldo: reloj de la grabación).
+- **Posición del ojo:** centro del iris (refinado por centroide de oscuridad dentro de la abertura
+  palpebral) en un marco de la cabeza (similitud de Procrustes sobre 25 puntos rígidos).
+- **Grados:** calibración lineal de 5 puntos; si falla, respaldo por diámetro del iris (11,7 mm).
+- **Señal** (`src/m3/senal.js`, módulo puro): remuestreo uniforme, mediana-3, derivada de
+  Savitzky-Golay, fases rápidas por umbral adaptativo, VFL = mediana de la fase lenta,
+  ganancia de seguimiento por regresión. Probado con señales sintéticas de velocidad conocida.
+- **Sin diagnóstico combinado:** la pantalla final muestra dos tarjetas separadas.
+
+`vendor/` trae MediaPipe Tasks Vision 1.3.0 (Apache 2.0) y el modelo `face_landmarker.task` (float16),
+para que funcione sin internet (ver `vendor/LEEME.txt`).
 
 ## M1 — fuentes
 | Qué | Fuente |
@@ -42,6 +62,12 @@ src/m1/items.js     41 ítems
 src/m1/score.js     motor del score (módulo puro)
 src/m1/casos.js     casos de prueba con valores esperados calculados a mano
 src/m1/ui.js        pantallas del cuestionario y del resultado
-tests/              pruebas automáticas
-scripts/capturas.mjs
+src/db.js           IndexedDB (capturas y análisis)
+src/m2/             protocolo (puro), semáforo (puro), cámara, encuadre, estímulo, pantallas
+src/m3/             senal, geometria, analisis (puros), detector, procesar, grafico, pantallas
+estimulo/okn.html   estímulo optocinético autocontenido (modo operador)
+vendor/             MediaPipe + modelo
+tests/              pruebas automáticas; tests/sinteticos.js genera capturas simuladas
+pruebas/            generador de video sintético (solo pruebas locales)
+scripts/            pruebas en Chrome headless (cdp.mjs es un cliente mínimo de DevTools)
 ```

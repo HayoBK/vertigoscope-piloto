@@ -12,7 +12,9 @@ const NOMBRE_NIVEL = { baja: 'Baja', intermedia: 'Intermedia', alta: 'Alta' };
 // ---------------------------------------------------------------------------
 export function vistaInicioM1(raiz) {
   const actual = store.sesion(store.actualId());
-  const enCurso = actual && !actual.m1;
+  const enCurso = actual && !actual.m1 && Number.isInteger(actual.respuestas?.edad);
+  // sesión abierta desde la captura ocular: falta edad y sexo; se completa la misma sesión
+  const desdeCaptura = actual && !actual.m1 && !Number.isInteger(actual.respuestas?.edad);
   raiz.innerHTML = `
     <h1>Cuestionario</h1>
     <p class="sub">41 preguntas, una por pantalla. Lo responde la persona; el resultado es para el operador.</p>
@@ -23,8 +25,9 @@ export function vistaInicioM1(raiz) {
       </div>` : ''}
     <form id="f" class="tarjeta" autocomplete="off">
       <label>Código del participante
-        <input name="participante" required maxlength="20" pattern="[A-Za-z0-9_-]+" placeholder="p. ej. V01">
-        <small>Sin nombre ni RUT. Solo letras, números, guion.</small>
+        <input name="participante" required maxlength="20" pattern="[A-Za-z0-9_-]+" placeholder="p. ej. V01"
+          ${desdeCaptura ? `value="${esc(actual.participante)}" readonly` : ''}>
+        <small>${desdeCaptura ? 'Mismo participante de la captura ocular.' : 'Sin nombre ni RUT. Solo letras, números, guion.'}</small>
       </label>
       <label>Edad (años)
         <input name="edad" type="number" inputmode="numeric" min="18" max="110" required>
@@ -39,11 +42,14 @@ export function vistaInicioM1(raiz) {
   raiz.querySelector('#f').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const fd = new FormData(ev.target);
-    store.nuevaSesion({
-      participante: String(fd.get('participante')).trim(),
-      edad: parseInt(fd.get('edad'), 10),
-      sexo: fd.get('sexo'),
-    });
+    const edad = parseInt(fd.get('edad'), 10);
+    const sexo = fd.get('sexo');
+    if (desdeCaptura) {
+      actual.respuestas = { ...actual.respuestas, edad, sexo };
+      store.guardarSesion(actual);
+    } else {
+      store.nuevaSesion({ participante: String(fd.get('participante')).trim(), edad, sexo });
+    }
     ir('#/m1/p/1');
   });
 }

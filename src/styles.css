@@ -167,3 +167,37 @@ details summary { cursor: pointer; font-weight: 600; }
   .tabla-res.compacta tbody { display: table-row-group; }
   .tabla-res.compacta tbody tr { display: table-row; }
 }
+
+/* ---------------- M2 · captura ---------------- */
+.aviso-borde { border-color: #e0b84d; background: var(--alerta); }
+.previa { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #0b1413; border-radius: var(--radio); overflow: hidden; }
+@media (orientation: landscape) and (max-height: 520px) { .previa { aspect-ratio: 16 / 9; max-height: 60vh; } }
+.previa video, .previa canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.previa.espejo video { transform: scaleX(-1); }
+.ovalo { position: absolute; left: 22%; right: 22%; top: 18%; bottom: 30%; border: 2px dashed rgba(255,255,255,.55); border-radius: 50%; pointer-events: none; }
+.crono { position: absolute; top: 10px; left: 12px; color: #fff; background: rgba(190,18,60,.85); padding: 3px 10px; border-radius: 99px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.semaforo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.luz { display: grid; grid-template-columns: 16px 1fr; gap: 0 8px; align-items: center; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 10px; padding: 8px 10px; }
+.luz i { grid-row: span 2; width: 14px; height: 14px; border-radius: 50%; background: #c9d1d0; }
+.luz small { font-size: .75rem; }
+.luz.verde i { background: #16a34a; } .luz.amarillo i { background: #eab308; } .luz.rojo i { background: #dc2626; }
+.btn.peligro-lleno { background: #be123c; border-color: #be123c; color: #fff; }
+.tarjeta-medida { height: 150px; max-width: 100%; border: 2px solid var(--marca); border-radius: 10px; background: var(--marca-claro); display: grid; place-items: center; margin: 10px 0; }
+.tarjeta-medida span { color: var(--marca); font-weight: 700; }
+.capa-estimulo { position: fixed; inset: 0; z-index: 1000; background: #101010; touch-action: none; }
+.capa-estimulo canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.capa-estimulo .cancelar { position: absolute; top: 0; left: 0; width: 64px; height: 64px; opacity: 0; border: 0; background: transparent; z-index: 1002; }
+body.grabando { overflow: hidden; }
+body.grabando .leyenda { display: none; }
+/* la vista previa sigue viva (para contar cuadros) pero no se ve durante el estímulo */
+body.grabando #previa { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; z-index: 1001; }
+.ficha td:first-child { color: var(--suave); white-space: nowrap; }
+
+/* ---------------- M3 · análisis ---------------- */
+.traza canvas { display: block; margin-top: 6px; }
+.leyenda-traza { font-size: .8rem; color: var(--suave); }
+.ley { margin-right: 14px; white-space: nowrap; }
+.ley i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; }
+.ficha { width: 100%; table-layout: fixed; }
+.ficha td { overflow-wrap: anywhere; }
+.ficha td:first-child { width: 42%; white-space: normal; }
