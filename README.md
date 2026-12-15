@@ -17,6 +17,8 @@ npm test             # pruebas de M1, señal y análisis ocular (node --test, si
 node scripts/capturas.mjs http://localhost:8080 ./capturas   # punta a punta de M1 + capturas (Chrome)
 node scripts/e2e_m2.mjs   http://localhost:8080 ./capturas   # flujo de M2 con la cámara simulada de Chrome
 node scripts/e2e_m3.mjs   http://localhost:8080 [./capturas] # M3 con MediaPipe real sobre un video sintético
+node scripts/e2e_demo.mjs  http://localhost:8080 [carpeta]    # modo demostración: exporta el video anotado del sintético y lo verifica con ffprobe
+node scripts/e2e_vivo.mjs  sintetico video.y4m [carpeta]      # «En vivo» con cámara simulada · `camara` usa la cámara real (no guarda imágenes)
 ```
 La cámara solo funciona en `localhost` o por HTTPS (exigencia del navegador).
 `estimulo/okn.html` es el estímulo optocinético para el modo operador; es autocontenido.
@@ -25,6 +27,16 @@ La cámara solo funciona en `localhost` o por HTTPS (exigencia del navegador).
 - Etapa 1 (hecha): carcasa + M1 cuestionario.
 - Etapa 2 (hecha): M2 captura (autograbación guiada con estímulo, modo operador, importar video)
   + M3 análisis ocular en el dispositivo (MediaPipe Face Landmarker, local).
+
+## Modo demostración (`#/demo`, `src/demo/`)
+- `superposicion.js` (puro, probado en `tests/demo.superposicion.test.js`): por cuadro recibe iris, párpados, posición en grados y
+  fases rápidas, y devuelve primitivas: recorte de los ojos estabilizado con los cantos, anillo del iris, cruz, estela de 0,5 s,
+  flecha de fase lenta, destello de fase rápida (naranja, 150 ms), trazado de 3 s, lectura cada 0,5 s y banda inferior.
+- «En vivo» (`vivo.js`): sobre la cámara; grados por diámetro del iris, sin calibrar: muestra, no mide.
+- «Exportar video anotado» (`exportar.js`, `mp4.js`): sobre una captura analizada, MP4 H.264 1920×1080 con WebCodecs (Chrome de
+  escritorio), con la marca de tiempo de cada cuadro original; los cuadros que la reproducción salte se buscan uno a uno.
+  Más tres PNG de cuadros marcados y el CSV del tramo. Sin WebCodecs no exporta (no hay otra vía).
+- Fuente IBM Plex Sans en `vendor/fuentes/` (OFL).
 
 ## M2/M3 — cómo funciona
 - **Sincronía:** cada bloque del estímulo empieza con un destello blanco de 200 ms; M3 detecta los

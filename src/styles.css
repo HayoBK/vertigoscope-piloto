@@ -201,3 +201,12 @@ body.grabando #previa { position: fixed; left: 0; bottom: 0; width: 2px; height:
 .ficha { width: 100%; table-layout: fixed; }
 .ficha td { overflow-wrap: anywhere; }
 .ficha td:first-child { width: 42%; white-space: normal; }
+
+/* Modo demostración */
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("../vendor/fuentes/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 500; font-display: swap; src: url("../vendor/fuentes/ibm-plex-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url("../vendor/fuentes/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
+.lienzo-demo { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #0d1a19; border-radius: 8px; margin: 10px 0; }
+.video-demo { display: block; width: 100%; max-height: 220px; background: #000; border-radius: 8px; margin-top: 8px; }
+.lista-marcas { list-style: none; padding: 0; margin: 8px 0 0; }
+.lista-marcas li { padding: 6px 0; border-top: 1px solid var(--borde); }

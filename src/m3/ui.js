@@ -112,6 +112,7 @@ function mostrar(raiz, cap, reg) {
       <button class="btn" id="cc">CSV por cuadro</button>
       <button class="btn" id="cb">CSV por bloque</button>
       <button class="btn" id="cj">JSON</button>
+      <a class="btn" href="#/demo/exportar/${encodeURIComponent(cap.id)}">Exportar video anotado</a>
       <a class="btn primario" href="#/final/${encodeURIComponent(cap.sesionId)}">Pantalla final</a>
     </div>
     <h2>Trazados</h2>

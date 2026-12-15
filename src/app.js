@@ -5,8 +5,9 @@ import { esc, ir } from './util.js';
 import { vistaInicioM1, vistaPregunta, vistaRevisar, vistaResultado, vistaCasos, vistaCaso, htmlResultado } from './m1/ui.js';
 import { vistaM2, vistaPantalla, vistaAuto, vistaEncuadreAuto, vistaOperador, vistaImportar, vistaCaptura, limpiarM2 } from './m2/ui.js';
 import { vistaAnalisis, limpiarM3 } from './m3/ui.js';
+import { vistaDemo, vistaVivo, vistaExportar, limpiarDemo } from './demo/ui.js';
 
-export const VERSION = '0.2.0 · etapa 2';
+export const VERSION = '0.3.0 · modo demostración';
 
 const raiz = document.getElementById('vista');
 
@@ -23,6 +24,10 @@ function vistaInicio() {
     <a class="tarjeta modulo" href="#/m2">
       <span class="mod-id">M2·M3</span>
       <span><b>Movimiento ocular</b><br><small>Captura guiada, modo operador o video importado · análisis en el dispositivo</small></span>
+    </a>
+    <a class="tarjeta modulo" href="#/demo">
+      <span class="mod-id">◉</span>
+      <span><b>Modo demostración</b><br><small>Superposición en vivo · exportar video anotado</small></span>
     </a>
     ${actual ? `<a class="tarjeta modulo" href="#/final/${encodeURIComponent(actual.id)}">
       <span class="mod-id">⧉</span>
@@ -136,12 +141,16 @@ const RUTAS = [
   [/^#\/m2\/importar$/, () => vistaImportar(raiz)],
   [/^#\/m2\/captura\/(.+)$/, (id) => vistaCaptura(raiz, decodeURIComponent(id))],
   [/^#\/m3\/(.+)$/, (id) => vistaAnalisis(raiz, decodeURIComponent(id))],
+  [/^#\/demo$/, () => vistaDemo(raiz)],
+  [/^#\/demo\/vivo$/, () => vistaVivo(raiz)],
+  [/^#\/demo\/exportar\/(.+)$/, (id) => vistaExportar(raiz, decodeURIComponent(id))],
   [/^#\/acerca$/, vistaAcerca],
 ];
 
 function enrutar() {
   limpiarM2();
   limpiarM3();
+  limpiarDemo();
   const h = location.hash || '#/';
   for (const [re, fn] of RUTAS) {
     const m = h.match(re);
