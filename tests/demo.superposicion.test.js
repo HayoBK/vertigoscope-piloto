@@ -348,3 +348,34 @@ test('captura analizada completa: cada fase rápida produce su destello y la lec
   cerca(Number(filas[0][cols.indexOf('t_tramo_s')]), 0, 1 / 30);
   assert.ok(filas.some((f) => f[cols.indexOf('lectura_nistagmo')] === '1'));
 });
+
+test('rangoTrazado: cubre un diente de sierra amplio sin cortarlo', async () => {
+  const { rangoTrazado } = await import('../src/demo/superposicion.js');
+  const t = []; const x = []; const y = [];
+  for (let i = 0; i < 600; i++) { const ti = i / 60; t.push(ti); x.push(((ti * 20) % 10) - 5 + 4); y.push(0); }
+  const r = rangoTrazado(t, x, y);
+  assert.ok(r >= 6 && r <= 30, `rango ${r}`);
+  assert.ok(r >= 5.5, 'cubre ±5°');
+  const quieto = rangoTrazado(t, t.map(() => 0.1), y);
+  assert.equal(quieto, 6);
+});
+
+test('flecha de fase lenta vertical: queda dentro del panel de los ojos', async () => {
+  const { crearSuperposicion, disposicion } = await import('../src/demo/superposicion.js');
+  const sup = crearSuperposicion();
+  const D = disposicion(1920, 1080);
+  const ojo = (cx) => ({ iris: [cx, 500], radio: 12, parpados: Array.from({ length: 16 }, (_, j) => [cx + 30 * Math.cos(j * Math.PI / 8), 500 + 12 * Math.sin(j * Math.PI / 8)]), valido: true });
+  let fuera = 0; let flechas = 0;
+  for (let i = 0; i < 360; i++) {
+    const t = i / 60;
+    const yv = ((t * 25) % 6); // fase lenta hacia arriba a 25 °/s
+    const s = sup.cuadro({ t, ojos: [ojo(860), ojo(1060)], x: 0, y: yv, fases: [] });
+    for (const p of s.primitivas.filter((q) => q.capa === 'fase-lenta')) {
+      flechas++;
+      const ys = p.tipo === 'flecha' ? [p.y0, p.y1] : [p.y];
+      if (ys.some((v) => v < D.ojos.y || v > D.ojos.y + D.ojos.h)) fuera++;
+    }
+  }
+  assert.ok(flechas > 0, 'hay flechas');
+  assert.equal(fuera, 0);
+});

@@ -7,7 +7,7 @@ import { vistaM2, vistaPantalla, vistaAuto, vistaEncuadreAuto, vistaOperador, vi
 import { vistaAnalisis, limpiarM3 } from './m3/ui.js';
 import { vistaDemo, vistaVivo, vistaExportar, limpiarDemo } from './demo/ui.js';
 
-export const VERSION = '0.3.0 · modo demostración';
+export const VERSION = '0.3.1 · modo demostración';
 
 const raiz = document.getElementById('vista');
 

@@ -155,6 +155,29 @@ export function medirVentana(t, x, y) {
  *   rangoGrados       semiescala vertical del trazado (± grados)
  *   suavizadoS        constante de tiempo de la estabilización (s)
  */
+/**
+ * Semiescala del trazado (± grados) para un tramo: cubre el 99 % de las desviaciones de
+ * cada muestra respecto de la mediana de sus 3 s previos (lo que el trazado centra), con
+ * un 10 % de margen, redondeada a 2°, entre 6° y 30°. Evita que el diente de sierra se corte.
+ */
+export function rangoTrazado(t, x, y) {
+  const dev = [];
+  let i0 = 0;
+  for (let i = 0; i < t.length; i++) {
+    while (t[i0] < t[i] - TRAZO_S) i0++;
+    if (i % 5) continue;
+    for (const v of [x, y]) {
+      const ven = v.slice(i0, i + 1).filter(Number.isFinite);
+      if (ven.length < 5 || !Number.isFinite(v[i])) continue;
+      dev.push(Math.abs(v[i] - mediana(ven)));
+    }
+  }
+  if (!dev.length) return 6;
+  dev.sort((a, b) => a - b);
+  const p = dev[Math.min(dev.length - 1, Math.floor(0.99 * dev.length))] * 1.1;
+  return Math.min(30, Math.max(6, Math.ceil(p / 2) * 2));
+}
+
 export function crearSuperposicion(opciones = {}) {
   const op = {
     ancho: 1920, alto: 1080, derechaPersona: -1, espejar: false, banda: '', rangoGrados: 6, suavizadoS: 0.12, fraccion: 0.6,
@@ -256,8 +279,12 @@ export function crearSuperposicion(opciones = {}) {
         // flecha de fase lenta
         if (lectura.estado === 'ok' && Number.isFinite(lectura.spv) && Math.abs(lectura.spv) >= 1) {
           const [ux, uy] = lectura.eje === 'x' ? dirLienzo(Math.sign(lectura.spv), 0) : dirLienzo(0, Math.sign(lectura.spv));
-          const largo = Math.min(320 * k, PX_POR_GRADO_S * k * Math.abs(lectura.spv));
           const x0 = c[0] + ux * r * 1.15; const y0 = c[1] + uy * r * 1.15;
+          // que la flecha y su número queden dentro del panel de los ojos
+          const O = D.ojos; const m = 36 * k;
+          const cabe = (u, p0, lo, hi) => (u > 1e-6 ? (hi - p0) / u : u < -1e-6 ? (lo - p0) / u : Infinity);
+          const largo = Math.max(0, Math.min(320 * k, PX_POR_GRADO_S * k * Math.abs(lectura.spv),
+            cabe(ux, x0, O.x + m, O.x + O.w - m), cabe(uy, y0, O.y + m, O.y + O.h - m)));
           const x1 = x0 + ux * largo; const y1 = y0 + uy * largo;
           P.push({ capa: 'fase-lenta', ojo: i, tipo: 'flecha', x0, y0, x1, y1, trazo: ESTILO.teal, ancho: 5 * k, punta: 16 * k, alfa: 1, spv: lectura.spv });
           const vertical = lectura.eje === 'y';
@@ -266,7 +293,7 @@ export function crearSuperposicion(opciones = {}) {
           xt = al === 'left' ? Math.min(xt, op.ancho - 140 * k) : Math.max(xt, 140 * k); // que el número no salga del lienzo
           P.push({
             capa: 'fase-lenta', ojo: i, tipo: 'texto', texto: `${num(Math.abs(lectura.spv))} °/s`,
-            x: xt, y: vertical ? y1 : y1 - 22 * k,
+            x: xt, y: Math.min(D.ojos.y + D.ojos.h - 22 * k, Math.max(D.ojos.y + 22 * k, vertical ? y1 : y1 - 22 * k)),
             tam: 28 * k, peso: 600, color: ESTILO.teal, alinear: al, base: 'middle', fondo: 'rgba(13,26,25,0.72)',
           });
         }

@@ -5,7 +5,7 @@
 // ese cuadro (sin perder cuadros). Además: PNG de los cuadros marcados y CSV del tramo.
 // El análisis no se recalcula: la posición en grados y las fases rápidas son las guardadas.
 import { obtenerDetector } from '../m3/detector.js';
-import { crearSuperposicion, fasesDeAnalisis, csvTramo } from './superposicion.js';
+import { crearSuperposicion, fasesDeAnalisis, csvTramo, rangoTrazado } from './superposicion.js';
 import { dibujarPrimitivas, cargarFuentes } from './lienzo.js';
 import { crearMedidorOjos } from './ojos.js';
 import { crearMuxerMp4 } from './mp4.js';
@@ -75,6 +75,13 @@ function buscarCuadro(video, t) {
  * marcas: [{ t, etiqueta }] (tiempos de cuadros del análisis).
  * Devuelve { mp4: Blob, pngs: [{ etiqueta, t, blob }], csv, informe }.
  */
+/** Semiescala del trazado para el tramo [ta, tb] (más los 3,5 s de calentamiento). */
+export function rangoDeTramo(r, ta, tb) {
+  const c = r.cuadros; const idx = [];
+  for (let i = 0; i < c.t.length; i++) if (c.t[i] >= ta - 3.5 && c.t[i] <= tb) idx.push(i);
+  return rangoTrazado(idx.map((i) => c.t[i]), idx.map((i) => c.x[i]), idx.map((i) => c.y[i]));
+}
+
 export async function exportarAnotado({ cap, reg, ta, tb, marcas = [], banda = '', alProgreso, senalCancelar } = {}) {
   const r = reg.resultado;
   const c = r.cuadros;
@@ -88,7 +95,7 @@ export async function exportarAnotado({ cap, reg, ta, tb, marcas = [], banda = '
   const det = await obtenerDetector();
   const medidor = crearMedidorOjos(det);
   const fases = fasesDeAnalisis(r);
-  const sup = crearSuperposicion({ ancho: ANCHO, alto: ALTO, derechaPersona: derechaPersonaDe(cap), banda });
+  const sup = crearSuperposicion({ ancho: ANCHO, alto: ALTO, derechaPersona: derechaPersonaDe(cap), banda, rangoGrados: rangoDeTramo(r, ta, tb) });
 
   const lienzo = document.createElement('canvas'); lienzo.width = ANCHO; lienzo.height = ALTO;
   const ctx = lienzo.getContext('2d');
@@ -240,13 +247,13 @@ export async function exportarAnotado({ cap, reg, ta, tb, marcas = [], banda = '
  * Vista previa de un cuadro (para elegir los que se marcan): el trazado y la lectura se
  * calientan con los 3 s previos; la estela no se muestra (necesita los cuadros anteriores).
  */
-export async function vistaPrevia({ lienzo, video, cap, reg, t, banda = '' }) {
+export async function vistaPrevia({ lienzo, video, cap, reg, t, banda = '', ta = t, tb = t }) {
   const r = reg.resultado; const c = r.cuadros;
   await cargarFuentes();
   const det = await obtenerDetector();
   const medidor = crearMedidorOjos(det);
   const fases = fasesDeAnalisis(r);
-  const sup = crearSuperposicion({ ancho: lienzo.width, alto: lienzo.height, derechaPersona: derechaPersonaDe(cap), banda });
+  const sup = crearSuperposicion({ ancho: lienzo.width, alto: lienzo.height, derechaPersona: derechaPersonaDe(cap), banda, rangoGrados: rangoDeTramo(r, ta, tb) });
   const medio = 0.5 / r.fpsVideo;
   for (let i = 0; i < c.t.length && c.t[i] < t - medio; i++) if (c.t[i] >= t - 3.5) sup.cuadro({ t: c.t[i], ojos: null, x: c.x[i], y: c.y[i], fases });
   const med = medidor.medir(video, video.videoWidth, video.videoHeight, performance.now());

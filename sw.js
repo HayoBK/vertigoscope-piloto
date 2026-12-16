@@ -1,7 +1,7 @@
 // Service worker: guarda la carcasa para funcionar sin conexión.
 // Estrategia: red primero para la propia app (así un cambio se ve al recargar),
 // caché como respaldo sin conexión. Nunca guarda ni envía datos del participante.
-const CACHE = 'vertigoscope-v0.3.0';
+const CACHE = 'vertigoscope-v0.3.1';
 const ARCHIVOS = [
   './', './index.html', './manifest.webmanifest',
   './src/styles.css', './src/app.js', './src/util.js', './src/store.js',

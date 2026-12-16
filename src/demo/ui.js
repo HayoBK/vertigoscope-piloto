@@ -169,7 +169,7 @@ export async function vistaExportar(raiz, id) {
     tActual = t;
     const yo = ++pidiendo;
     raiz.querySelector('#tActual').textContent = `t = ${t.toFixed(3)} s`;
-    try { if (yo === pidiendo) await vistaPrevia({ lienzo: previa, video, cap, reg, t, banda: f.banda.value }); } catch (e) { console.warn(e); }
+    try { if (yo === pidiendo) await vistaPrevia({ lienzo: previa, video, cap, reg, t, banda: f.banda.value, ta: Number(f.ta.value), tb: Number(f.tb.value) }); } catch (e) { console.warn(e); }
     tActual = null;
   });
   video.addEventListener('pause', () => ir(video.currentTime));
