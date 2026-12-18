@@ -145,7 +145,7 @@ export function htmlResultado(res, { compacto = false } = {}) {
       ${res.bandera.activos.length ? `<ul>${res.bandera.activos.map((a) => `<li>${a.ref} · ${esc(a.texto)}</li>`).join('')}</ul>` : ''}
     </div>
     <table class="tabla-res">
-      <thead><tr><th>Diagnóstico</th><th>Puntaje</th><th>Compatibilidad</th>${compacto ? '' : '<th>Ítems que más pesaron</th>'}</tr></thead>
+      <thead><tr><th>Cuadro</th><th>Puntaje</th><th>Compatibilidad</th>${compacto ? '' : '<th>Ítems que más pesaron</th>'}</tr></thead>
       <tbody>
         ${[...res.scores].sort((a, b) => b.puntaje / b.max - a.puntaje / a.max).map((s) => `
           <tr>

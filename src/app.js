@@ -9,7 +9,7 @@ import { vistaDemo, vistaVivo, vistaExportar, limpiarDemo } from './demo/ui.js';
 import { CASOS } from './m1/casos.js';
 import { pantallaGuardada } from './m2/ui.js';
 
-export const VERSION = '0.3.2 · ícono nuevo y eje vertical';
+export const VERSION = '0.3.3 · textos sin lenguaje diagnóstico';
 
 const raiz = document.getElementById('vista');
 

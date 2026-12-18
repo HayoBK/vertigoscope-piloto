@@ -184,8 +184,8 @@ export function interpretar(r) {
   const altos = scores.filter((s) => s.nivel === NIVELES.alta).map((s) => s.id);
 
   let lectura;
-  if (altos.length === 1) lectura = { tipo: 'principal', ids: altos, texto: `Sugerencia diagnóstica principal: ${altos[0]}.` };
-  else if (altos.length >= 2) lectura = { tipo: 'coexistencia', ids: altos, texto: `Considerar coexistencia diagnóstica: ${altos.join(' + ')}.` };
+  if (altos.length === 1) lectura = { tipo: 'principal', ids: altos, texto: `Cuadro más compatible: ${altos[0]}.` };
+  else if (altos.length >= 2) lectura = { tipo: 'coexistencia', ids: altos, texto: `Considerar más de un cuadro: ${altos.join(' + ')}.` };
   else lectura = { tipo: 'no_concluyente', ids: [], texto: 'Ningún score es alto: resultado no concluyente.' };
 
   const nivel = Object.fromEntries(scores.map((s) => [s.id, s.nivel]));

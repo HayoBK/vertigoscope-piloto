@@ -129,7 +129,7 @@ try {
   await espera(400);
   const lectura = await evaluar(`document.querySelector('.lectura-t')?.textContent`);
   console.log('  lectura en pantalla:', lectura);
-  const esperado = 'Considerar coexistencia diagnóstica: MV + VPPB.';
+  const esperado = 'Considerar más de un cuadro: MV + VPPB.';
   if (lectura !== esperado) throw new Error(`Resultado inesperado: «${lectura}» (esperado «${esperado}»)`);
   const pills = await evaluar(`[...document.querySelectorAll('.tabla-res tbody tr')].map(tr => tr.cells[0].querySelector('b').textContent + ':' + tr.cells[1].textContent.split('/')[0])`);
   console.log('  puntajes en pantalla:', pills.join(' '));
