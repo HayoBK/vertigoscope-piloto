@@ -60,6 +60,18 @@ export const OPCIONES_RAPIDA = {
   excentrica: false,
 };
 
+/**
+ * Recorrido de demostración (~40 s): calibración y franjas horizontales a 20 °/s hacia la
+ * izquierda y la derecha; el tramo horizontal es el que se muestra en el video (PLAN_Video §6.1).
+ */
+export const OPCIONES_DEMO = {
+  calibracion: true,
+  seguimiento: null,
+  okn: { vels: [20], dirs: ['izq', 'der'] },
+  fijacion: false,
+  excentrica: false,
+};
+
 /** Solo para pruebas automáticas (~30 s); no aparece en la interfaz. */
 export const OPCIONES_PRUEBA = {
   calibracion: true,
@@ -101,7 +113,7 @@ export function construirSecuencia(geo, op = OPCIONES_COMPLETA) {
   for (const vel of op.okn?.vels ?? []) {
     for (const dir of op.okn.dirs) {
       add({
-        tipo: 'okn', etiqueta: `Franjas hacia la ${NOMBRE_DIR[dir]} ${vel} °/s: mire las franjas que pasan`,
+        tipo: 'okn', etiqueta: `Franjas hacia ${dir === 'arr' || dir === 'aba' ? '' : 'la '}${NOMBRE_DIR[dir]} ${vel} °/s: mire las franjas que pasan`,
         dur: DESTELLO_S + OKN_S,
         params: { dir, vel, frecEspacial: FREC_ESPACIAL_OKN },
       });

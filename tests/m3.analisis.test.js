@@ -237,3 +237,36 @@ test('centroide del iris con máscara de párpados: la piel oscura no lo arrastr
     assert.ok(!sin.ok || Math.abs(con.cx - (30 + desp)) <= Math.abs(sin.cx - (30 + desp)) + 1e-9);
   }
 });
+
+test('eje vertical de signo conocido: franjas abajo → fase lenta abajo, bate arriba (y al revés), aun con la calibración vertical invertida', () => {
+  const bloques = cronograma(construirSecuencia(GEO_MAC, OPCIONES_COMPLETA));
+  const verticales = (res) => res.bloques.filter((b) => b.tipo === 'okn' && b.eje === 'y');
+  const revisar = (res, nombre) => {
+    const v = verticales(res);
+    assert.ok(v.some((b) => b.params.dir === 'aba') && v.some((b) => b.params.dir === 'arr'), nombre);
+    for (const b of v) {
+      const abajo = b.params.dir === 'aba';
+      assert.equal(b.dirFaseRapida, abajo ? 'arriba' : 'abajo', `${nombre} ${b.etiqueta}`);
+      assert.ok(abajo ? b.spv < 0 : b.spv > 0, `${nombre} ${b.etiqueta}: VFL ${b.spv}`);
+      assert.equal(b.acierto, true, `${nombre} ${b.etiqueta}`);
+    }
+  };
+  // 1. calibración correcta
+  const serie = capturaSimulada(bloques, { fs: 30, desfase: 0.25 });
+  const res = analizarCaptura(serie, { origen: 'app', bloques, espejado: false });
+  assert.ok(res.calibracion.cy, 'vertical calibrado');
+  assert.ok(res.calibracion.cy[2] < 0, `ganancia vertical ${res.calibracion.cy?.[2]}`);
+  revisar(res, 'calibrada');
+  // 2. los puntos de arriba y abajo de la calibración leen al revés (v espejado en torno a la mediana)
+  const bCal = bloques.find((b) => b.tipo === 'calibracion');
+  const mal = { ...serie, vA: [...serie.vA], vB: [...serie.vB] };
+  const idx = serie.t.map((t, i) => i).filter((i) => serie.t[i] >= bCal.t0 + 0.25 && serie.t[i] < bCal.t1 + 0.25);
+  for (const k of ['vA', 'vB']) {
+    const med = [...idx.map((i) => serie[k][i])].sort((a, b) => a - b)[idx.length >> 1];
+    for (const i of idx) mal[k][i] = 2 * med - serie[k][i];
+  }
+  const res2 = analizarCaptura(mal, { origen: 'app', bloques, espejado: false });
+  assert.match(res2.calibracion.metodo, /solo horizontal/);
+  assert.ok(res2.avisos.some((a) => /signo contrario/.test(a)), res2.avisos.join(' | '));
+  revisar(res2, 'calibración vertical invertida');
+});

@@ -3,7 +3,7 @@
 import * as store from '../store.js';
 import * as db from '../db.js';
 import { esc, ir } from '../util.js';
-import { geometria, construirSecuencia, duracionTotal, OPCIONES_COMPLETA, OPCIONES_RAPIDA, OPCIONES_PRUEBA } from './protocolo.js';
+import { geometria, construirSecuencia, duracionTotal, OPCIONES_COMPLETA, OPCIONES_RAPIDA, OPCIONES_PRUEBA, OPCIONES_DEMO } from './protocolo.js';
 import { abrirCamara, cerrarCamara, crearGrabador, medidorFps, infoDispositivo, adivinarEquipo, extension } from './camara.js';
 import { iniciarEncuadre } from './encuadre.js';
 import { ejecutarSecuencia } from './estimulo.js';
@@ -123,7 +123,7 @@ export function vistaPantalla(raiz) {
     ev.preventDefault();
     const distCm = Number(new FormData(ev.target).get('dist'));
     localStorage.setItem(K_PANTALLA, JSON.stringify({ pxPorCm: rng.value / TARJETA_CM, distCm, medido: new Date().toISOString() }));
-    ir('#/m2');
+    ir(sesionActual()?.demo ? '#/m2/auto' : '#/m2');
   });
 }
 
@@ -137,16 +137,19 @@ export function vistaAuto(raiz) {
   if (!p) return ir('#/m2/pantalla');
   const c = config();
   const geoAhora = geometria({ pxPorCm: p.pxPorCm, distCm: p.distCm, anchoPx: window.innerWidth, altoPx: window.innerHeight });
-  const durs = { completa: duracionTotal(construirSecuencia(geoAhora, OPCIONES_COMPLETA)), rapida: duracionTotal(construirSecuencia(geoAhora, OPCIONES_RAPIDA)) };
+  const durs = { completa: duracionTotal(construirSecuencia(geoAhora, OPCIONES_COMPLETA)), rapida: duracionTotal(construirSecuencia(geoAhora, OPCIONES_RAPIDA)), demo: duracionTotal(construirSecuencia(geoAhora, OPCIONES_DEMO)) };
   raiz.innerHTML = `
     <h1>Autograbación</h1>
     <p class="sub">Participante <b>${esc(s.participante)}</b>. La pantalla muestra el estímulo y la cámara frontal graba los ojos.</p>
     <form id="f" class="tarjeta" autocomplete="off">
-      <fieldset><legend>Secuencia</legend>
+      ${s.demo ? `<fieldset><legend>Secuencia</legend>
+        <p>Recorrido de demostración (~${Math.round(durs.demo)} s): calibración con 5 puntos y franjas a 20 °/s hacia la izquierda y hacia la derecha.</p>
+        <input type="hidden" name="sec" value="${esc(c.secuencia)}">
+      </fieldset>` : `<fieldset><legend>Secuencia</legend>
         <label class="opcion-inline"><input type="radio" name="sec" value="completa" ${c.secuencia !== 'rapida' ? 'checked' : ''}> Completa (~${Math.round(durs.completa / 60)} min)</label>
         <label class="opcion-inline"><input type="radio" name="sec" value="rapida" ${c.secuencia === 'rapida' ? 'checked' : ''}> Rápida (~${Math.round(durs.rapida / 60)} min)</label>
         <small>Completa: calibración; seguimiento 5, 10 y 20 °/s horizontal y vertical; franjas 10 y 20 °/s en 4 direcciones; mirada al frente 20 s; mirada excéntrica a cada lado. Rápida: solo 10 °/s y sin excéntrica.</small>
-      </fieldset>
+      </fieldset>`}
       <label>Distancia de los ojos a la pantalla (cm)
         <input name="dist" type="number" min="15" max="120" value="${p.distCm}" required></label>
       <label>Equipo (modelo)
@@ -267,7 +270,7 @@ async function autograbar(raiz, cam) {
   await new Promise((r) => setTimeout(r, 400));
 
   const geo = geometria({ pxPorCm: p.pxPorCm, distCm: p.distCm, anchoPx: capa.clientWidth, altoPx: capa.clientHeight });
-  const bloques = construirSecuencia(geo, { completa: OPCIONES_COMPLETA, rapida: OPCIONES_RAPIDA, prueba: OPCIONES_PRUEBA }[c.secuencia] ?? OPCIONES_COMPLETA);
+  const bloques = construirSecuencia(geo, { completa: OPCIONES_COMPLETA, rapida: OPCIONES_RAPIDA, prueba: OPCIONES_PRUEBA, demo: OPCIONES_DEMO }[s.demo ? 'demo' : c.secuencia] ?? OPCIONES_COMPLETA);
   const grab = crearGrabador(cam.stream);
   const fps = medidorFps(video);
   const tCero = await grab.iniciar();

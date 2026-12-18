@@ -270,8 +270,13 @@ function resolver3(A, b) {
  * es bajo y, cuando se da `esperada` (°/unidad según la geometría del iris), si su ganancia
  * está entre 0,5 y 2,5 veces la esperada: con 5 puntos y 3 parámetros un eje sin señal puede
  * ajustar con residuo bajo y ganancia enorme.
+ * Signo: v > 0 es abajo en la imagen e y > 0 es arriba en grados, y la cámara nunca invierte
+ * el eje vertical; por eso la ganancia vertical (∂y/∂v) debe ser negativa (`signoY = -1`).
+ * Un ajuste de signo contrario (puntos de arriba y abajo confundidos por los párpados o por
+ * mala fijación) invertiría todo el eje: se descarta y el vertical pasa al respaldo por iris.
+ * El horizontal no se restringe (`signoX = 0`): el espejado de la cámara cambia su signo.
  */
-export function calibrarLineal(puntos, { rmsMax = 2.5, esperada = null } = {}) {
+export function calibrarLineal(puntos, { rmsMax = 2.5, esperada = null, signoX = 0, signoY = -1 } = {}) {
   const p = puntos.filter((q) => [q.h, q.v, q.x, q.y].every(Number.isFinite));
   if (p.length < 4) return { ok: false, motivo: `solo ${p.length} puntos con datos` };
   const ATA = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
@@ -297,14 +302,16 @@ export function calibrarLineal(puntos, { rmsMax = 2.5, esperada = null } = {}) {
   // por eje: un eje vertical malo (párpados) no invalida el horizontal
   const rmsEje = (c, k) => Math.sqrt(p.reduce((s, q) => s + (c[0] + c[1] * q.h + c[2] * q.v - q[k]) ** 2, 0) / p.length);
   const rmsX = rmsEje(cx, 'x'); const rmsY = rmsEje(cy, 'y');
-  const plausible = (g, e) => !e || (Number.isFinite(g) && Math.abs(g) >= 0.5 * e && Math.abs(g) <= 2.5 * e);
+  const magnitudOk = (g, e) => !e || (Number.isFinite(g) && Math.abs(g) >= 0.5 * e && Math.abs(g) <= 2.5 * e);
+  const signoOk = (g, sg) => !sg || (Number.isFinite(g) && Math.sign(g) === Math.sign(sg));
   const gX = cx[1]; const gY = cy[2];
-  const pX = plausible(gX, esperada?.x); const pY = plausible(gY, esperada?.y);
+  const sX = signoOk(gX, signoX); const sY = signoOk(gY, signoY);
+  const pX = sX && magnitudOk(gX, esperada?.x); const pY = sY && magnitudOk(gY, esperada?.y);
   const okX = pX && rmsX <= rmsMax / Math.SQRT2; const okY = pY && rmsY <= rmsMax / Math.SQRT2;
   const ok = rms <= rmsMax && pX && pY;
   return {
     ok, okX: (ok || okX), okY: (ok || okY), gananciaX: gX, gananciaY: gY, cx, cy, residuos, rms, rmsX, rmsY, n: p.length,
-    motivo: ok ? null : [rms > rmsMax ? `residuo ${rms.toFixed(1)}° > ${rmsMax}° (horizontal ${rmsX.toFixed(1)}°, vertical ${rmsY.toFixed(1)}°)` : null, pX ? null : 'ganancia horizontal implausible', pY ? null : 'ganancia vertical implausible'].filter(Boolean).join('; '),
+    motivo: ok ? null : [rms > rmsMax ? `residuo ${rms.toFixed(1)}° > ${rmsMax}° (horizontal ${rmsX.toFixed(1)}°, vertical ${rmsY.toFixed(1)}°)` : null, sX ? (pX ? null : 'ganancia horizontal implausible') : 'ganancia horizontal de signo contrario', sY ? (pY ? null : 'ganancia vertical implausible') : 'ganancia vertical de signo contrario (eje invertido)'].filter(Boolean).join('; '),
   };
 }
 

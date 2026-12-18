@@ -106,6 +106,7 @@ export function vistaRevisar(raiz) {
   const lista = itemsAplicables(s.respuestas);
   const faltan = lista.filter((it) => s.respuestas[it.id] === undefined).length;
   raiz.innerHTML = `
+    ${s.demo ? `<div class="solo-operador">Cuestionario de ejemplo · caso de prueba «${esc(s.demo.titulo)}»</div>` : ''}
     <h1>Revisar respuestas</h1>
     <p class="sub">${esc(s.participante)} · ${s.respuestas.edad} años · ${s.respuestas.sexo === 'F' ? 'Femenino' : 'Masculino'}</p>
     ${faltan ? `<div class="aviso">Faltan ${faltan} respuestas. Toque una fila para responderla.</div>` : ''}
@@ -177,7 +178,9 @@ export function vistaResultado(raiz, id) {
     <div class="fila pie-acciones">
       <button class="btn" id="exp">Exportar JSON</button>
       <a class="btn" href="#/m1/revisar">Ver respuestas</a>
-      <a class="btn primario" href="#/final/${encodeURIComponent(s.id)}">Pantalla final</a>
+      ${s.demo && !s.ocular
+        ? `<a class="btn" href="#/recorrido">Recorrido</a><a class="btn primario" href="#/m2/auto">Siguiente: registro de los ojos</a>`
+        : `<a class="btn primario" href="#/final/${encodeURIComponent(s.id)}">Pantalla final</a>`}
     </div>`;
   raiz.querySelector('#exp').addEventListener('click', () => store.descargarJSON(`${s.id}_cuestionario.json`, s));
 }

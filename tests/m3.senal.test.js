@@ -214,3 +214,18 @@ test('calibración por eje: un vertical malo no invalida el horizontal', () => {
   assert.equal(c.okY, false);
   assert.ok(c.rmsX < 0.5, `rmsX ${c.rmsX}`);
 });
+
+test('calibración: ganancia vertical de signo contrario se descarta (el eje no se invierte)', () => {
+  const pts = [[0, 0], [10, 0], [-10, 0], [0, 7], [0, -7]];
+  // v > 0 es abajo en la imagen: mirar arriba (y > 0) debe dar v < 0. Aquí, al revés.
+  const puntos = pts.map(([x, y]) => ({ x, y, h: 0.018 * x, v: 0.02 * y }));
+  const c = calibrarLineal(puntos, { esperada: { x: 50, y: 50 } });
+  assert.ok(c.gananciaY > 0);
+  assert.equal(c.okX, true);
+  assert.equal(c.okY, false);
+  assert.match(c.motivo, /vertical de signo contrario/);
+  // sin ganancia esperada también se exige el signo
+  assert.equal(calibrarLineal(puntos).okY, false);
+  // el signo correcto se acepta
+  assert.equal(calibrarLineal(pts.map(([x, y]) => ({ x, y, h: 0.018 * x, v: -0.02 * y }))).ok, true);
+});

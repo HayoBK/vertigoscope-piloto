@@ -15,7 +15,7 @@ import {
 import { DESTELLO_S, objetivo, ejeOkn, NOMBRE_DIR } from '../m2/protocolo.js';
 
 export const LATENCIA_S = 0.3; // margen tras el destello antes de medir
-export const VERSION_ANALISIS = '0.2.0';
+export const VERSION_ANALISIS = '0.2.1';
 
 const nombreDir = (eje, signo) => (signo === 0 ? 'sin dirección' : eje === 'x' ? (signo > 0 ? 'derecha' : 'izquierda') : signo > 0 ? 'arriba' : 'abajo');
 

@@ -74,7 +74,7 @@ function plan(op) {
   }
   add({ tipo: 'fijacion', etiqueta: 'Mire el punto central', dur: DESTELLO + FIJ_INICIAL, params: { x: 0, y: 0 }, pausaDespues: 3 });
   for (const [dir, nombre] of DIRS) for (const vel of op.vels) {
-    add({ tipo: 'okn', etiqueta: `Franjas hacia la ${nombre} ${vel} °/s`, dur: DESTELLO + MOV, params: { dir, vel, frecEspacial: FREC }, pausaDespues: FIJ });
+    add({ tipo: 'okn', etiqueta: `Franjas hacia ${dir === 'arr' || dir === 'aba' ? '' : 'la '}${nombre} ${vel} °/s`, dur: DESTELLO + MOV, params: { dir, vel, frecEspacial: FREC }, pausaDespues: FIJ });
   }
   return b;
 }

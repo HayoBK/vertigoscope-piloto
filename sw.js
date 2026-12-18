@@ -1,7 +1,7 @@
 // Service worker: guarda la carcasa para funcionar sin conexión.
 // Estrategia: red primero para la propia app (así un cambio se ve al recargar),
 // caché como respaldo sin conexión. Nunca guarda ni envía datos del participante.
-const CACHE = 'vertigoscope-v0.3.1';
+const CACHE = 'vertigoscope-v0.3.2';
 const ARCHIVOS = [
   './', './index.html', './manifest.webmanifest',
   './src/styles.css', './src/app.js', './src/util.js', './src/store.js',
@@ -12,7 +12,7 @@ const ARCHIVOS = [
   './vendor/fuentes/ibm-plex-sans-latin-400-normal.woff2', './vendor/fuentes/ibm-plex-sans-latin-500-normal.woff2', './vendor/fuentes/ibm-plex-sans-latin-600-normal.woff2',
   './vendor/mediapipe/vision_bundle.mjs', './vendor/mediapipe/wasm/vision_wasm_internal.js', './vendor/mediapipe/wasm/vision_wasm_internal.wasm',
   './vendor/modelos/face_landmarker.task', './estimulo/okn.html',
-  './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
+  './icons/icon.svg', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {

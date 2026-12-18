@@ -6,8 +6,10 @@ import { vistaInicioM1, vistaPregunta, vistaRevisar, vistaResultado, vistaCasos,
 import { vistaM2, vistaPantalla, vistaAuto, vistaEncuadreAuto, vistaOperador, vistaImportar, vistaCaptura, limpiarM2 } from './m2/ui.js';
 import { vistaAnalisis, limpiarM3 } from './m3/ui.js';
 import { vistaDemo, vistaVivo, vistaExportar, limpiarDemo } from './demo/ui.js';
+import { CASOS } from './m1/casos.js';
+import { pantallaGuardada } from './m2/ui.js';
 
-export const VERSION = '0.3.1 · modo demostración';
+export const VERSION = '0.3.2 · ícono nuevo y eje vertical';
 
 const raiz = document.getElementById('vista');
 
@@ -32,6 +34,10 @@ function vistaInicio() {
     ${actual ? `<a class="tarjeta modulo" href="#/final/${encodeURIComponent(actual.id)}">
       <span class="mod-id">⧉</span>
       <span><b>Pantalla final</b><br><small>Sesión ${esc(actual.participante)}</small></span></a>` : ''}
+    <a class="tarjeta modulo" href="#/recorrido">
+      <span class="mod-id">▶</span>
+      <span><b>Recorrido de demostración</b><br><small>Cuestionario de ejemplo → registro de los ojos (~40 s) → resultado</small></span>
+    </a>
     <div class="fila enlaces">
       <a href="#/sesiones">Sesiones guardadas (${n})</a>
       <a href="#/casos">Casos de prueba</a>
@@ -78,12 +84,61 @@ function vistaSesiones() {
     store.descargarJSON(`vertigoscope_sesiones_${new Date().toISOString().slice(0, 10)}.json`, lista));
 }
 
+// ---------------------------------------------------------------------------
+// Recorrido de demostración: siempre el mismo camino, para grabar la pantalla.
+// Cuestionario con las respuestas de un caso de prueba (no de la persona grabada),
+// autograbación corta (calibración + franjas horizontales a 20 °/s) y pantalla final.
+// ---------------------------------------------------------------------------
+export const CASO_DEMO = 'vppb';
+
+function sesionDemo() {
+  const s = store.sesion(store.actualId());
+  return s?.demo ? s : null;
+}
+
+function nuevaDemo() {
+  for (const v of store.sesiones().filter((x) => x.demo)) store.borrarSesion(v.id);
+  const caso = CASOS.find((c) => c.id === CASO_DEMO);
+  const s = store.nuevaSesion({ participante: 'DEMO', edad: caso.respuestas.edad, sexo: caso.respuestas.sexo, origen: 'demostracion' });
+  s.demo = { caso: caso.id, titulo: caso.titulo };
+  s.respuestas = { ...caso.respuestas };
+  store.guardarSesion(s);
+  return s;
+}
+
+function vistaRecorrido() {
+  const s = sesionDemo();
+  const p = pantallaGuardada();
+  const paso = (n, hecho, titulo, texto, href, boton) => `
+    <section class="tarjeta">
+      <div class="fila" style="justify-content:space-between"><b>${n}. ${titulo}</b><span class="pill ${hecho ? 'alta' : 'baja'}">${hecho ? 'Listo' : 'Pendiente'}</span></div>
+      <p><small>${texto}</small></p>
+      ${href ? `<a class="btn ${hecho ? '' : 'primario'}" href="${href}">${boton}</a>` : ''}
+    </section>`;
+  raiz.innerHTML = `
+    <div class="solo-operador">Demostrador de investigación · no es un dispositivo médico</div>
+    <h1>Recorrido de demostración</h1>
+    <p class="sub">Siempre el mismo camino, para mostrarlo o grabar la pantalla. El cuestionario usa las respuestas del caso de prueba
+    «${esc(CASOS.find((c) => c.id === CASO_DEMO).titulo)}», no las de la persona que se graba; los dos resultados no se combinan.</p>
+    ${p ? '' : '<div class="aviso">Antes de empezar: <a href="#/m2/pantalla">medir la pantalla</a> con una tarjeta (una sola vez por equipo).</div>'}
+    <div class="fila pie-acciones"><button class="btn ${s ? '' : 'primario'}" id="nueva">${s ? 'Empezar de nuevo' : 'Empezar'}</button></div>
+    ${s ? `
+      ${paso(1, !!s.m1, 'Cuestionario de ejemplo', 'Revise las respuestas precargadas y toque «Calcular resultado».', s.m1 ? `#/m1/resultado/${encodeURIComponent(s.id)}` : '#/m1/revisar', s.m1 ? 'Ver resultado' : 'Abrir el cuestionario')}
+      ${paso(2, !!s.ocular, 'Registro de los ojos', 'Teléfono horizontal, apoyado, a ~30 cm. Calibración con 5 puntos y franjas hacia la izquierda y la derecha (~40 s). Luego «Analizar».', s.ocular ? `#/m3/${encodeURIComponent(s.ocular.capturaId)}` : (s.m1 ? '#/m2/auto' : null), s.ocular ? 'Ver análisis' : 'Ir a la captura')}
+      ${paso(3, !!(s.m1 && s.ocular), 'Resultado', 'Los dos resultados, lado a lado.', s.m1 && s.ocular ? `#/final/${encodeURIComponent(s.id)}` : null, 'Pantalla final')}` : ''}`;
+  raiz.querySelector('#nueva').addEventListener('click', () => {
+    nuevaDemo();
+    ir('#/m1/revisar');
+  });
+}
+
 function vistaFinal(id) {
   const s = store.sesion(id ?? store.actualId());
   if (!s) return ir('#/');
   raiz.innerHTML = `
     <h1>Resultados</h1>
     <p class="sub">${esc(s.participante)} · ${new Date(s.creado).toLocaleString('es-CL')}</p>
+    ${s.demo ? `<div class="solo-operador">Recorrido de demostración · cuestionario de ejemplo («${esc(s.demo.titulo)}»), no de la persona grabada</div>` : ''}
     <p class="nota">Dos resultados independientes. El piloto no los combina en un diagnóstico.</p>
     <div class="dos-tarjetas">
       <section class="tarjeta">
@@ -103,7 +158,7 @@ function htmlOcular(o) {
     <p class="nota">${esc({ autograbacion: 'Autograbación', operador: 'Operador', importado: 'Video importado' }[o.modo] ?? o.modo)} ·
       ${Number.isFinite(o.fpsVideo) ? `${o.fpsVideo.toFixed(0)} cuadros/s` : ''} · ${esc(o.calibracion)} · ${n} de ${o.bloques.length} bloques analizables</p>
     <table class="tabla-res"><thead><tr><th>Bloque</th><th>Resultado</th><th>Calidad</th></tr></thead><tbody>
-      ${o.bloques.map((b) => `<tr><td>${esc(b.bloque)}</td><td>${esc(b.resultado)}</td><td><span class="pill ${b.analizable ? 'alta' : 'intermedia'}">${esc(b.calidad)}</span></td></tr>`).join('')}
+      ${o.bloques.map((b) => `<tr><td>${esc(String(b.bloque).replace(/:.*$/, ''))}</td><td>${esc(b.resultado)}</td><td><span class="pill ${b.analizable ? 'alta' : 'intermedia'}">${esc(b.calidad)}</span></td></tr>`).join('')}
     </tbody></table>
     <p><a href="#/m3/${encodeURIComponent(o.capturaId)}">Ver trazados</a></p>`;
 }
@@ -144,6 +199,7 @@ const RUTAS = [
   [/^#\/demo$/, () => vistaDemo(raiz)],
   [/^#\/demo\/vivo$/, () => vistaVivo(raiz)],
   [/^#\/demo\/exportar\/(.+)$/, (id) => vistaExportar(raiz, decodeURIComponent(id))],
+  [/^#\/recorrido$/, vistaRecorrido],
   [/^#\/acerca$/, vistaAcerca],
 ];
 
